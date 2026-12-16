@@ -1,7 +1,7 @@
 TARGET   = co33
 OBJS     = main.o
 
-CFLAGS   = -O2 -G0 -Wall -std=gnu99 -Wno-misleading-indentation -Wno-unused-variable -Wno-unused-but-set-variable
+CFLAGS   = -O2 -G0 -Wall -std=gnu99 -Wno-misleading-indentation -Wno-unused-variable
 CXXFLAGS = $(CFLAGS) -fno-exceptions -fno-rtti
 ASFLAGS  = $(CFLAGS)
 
