@@ -3,9 +3,14 @@ name: Build PSP
 on:
   push:
     branches: [ main, master ]
+    paths: [ 'main.c', 'Makefile', '.github/workflows/**' ]
   release:
     types: [ published ]
   workflow_dispatch:
+
+env:
+  PSPDEV: /usr/local/pspdev
+  PSP: /usr/local/pspdev/psp
 
 jobs:
   build:
@@ -13,7 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install PSPSDK dependencies
+      - name: Install dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
@@ -26,22 +31,37 @@ jobs:
         uses: actions/cache@v4
         with:
           path: /usr/local/pspdev
-          key: pspdev-${{ runner.os }}-v1
+          key: pspdev-allegrex-v1
 
-      - name: Build PSPSDK (if not cached)
+      - name: Create PSPDEV directory
         if: steps.cache-pspdev.outputs.cache-hit != 'true'
+        run: |
+          sudo mkdir -p /usr/local/pspdev
+          sudo chown -R $USER /usr/local/pspdev
+
+      - name: Build PSPSDK toolchain
+        if: steps.cache-pspdev.outputs.cache-hit != 'true'
+        env:
+          PSPDEV: /usr/local/pspdev
+          PATH: /usr/local/pspdev/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
         run: |
           git clone --depth 1 https://github.com/pspdev/psptoolchain-allegrex.git /tmp/psp
           cd /tmp/psp
-          sudo -E ./toolchain.sh
+          ./toolchain.sh
+
+      - name: Verify toolchain
+        env:
+          PSPDEV: /usr/local/pspdev
+          PATH: /usr/local/pspdev/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+        run: |
+          psp-config --pspsdk-path
+          psp-gcc --version | head -1
 
       - name: Build EBOOT.PBP
         env:
           PSPDEV: /usr/local/pspdev
           PATH: /usr/local/pspdev/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
         run: |
-          export PSPDEV=/usr/local/pspdev
-          export PATH=$PSPDEV/bin:$PATH
           make clean || true
           make
           ls -l EBOOT.PBP
