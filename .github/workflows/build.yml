@@ -10,7 +10,7 @@ on:
 
 env:
   PSPDEV: /usr/local/pspdev
-  PSP: /usr/local/pspdev/psp
+  PATH: /usr/local/pspdev/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
 jobs:
   build:
@@ -18,49 +18,40 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install dependencies
+      - name: Install all PSPSDK build dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            build-essential cmake git libarchive-dev libcurl4-openssl-dev \
-            libelf-dev libgpgme-dev libncurses5-dev libreadline-dev \
-            libssl-dev libtool-bin pkg-config python3 tar texinfo wget
+            build-essential ca-certificates cmake doxygen git \
+            libarchive-dev libcurl4-openssl-dev libelf-dev \
+            libgpgme-dev libncurses5-dev libreadline-dev \
+            libssl-dev libtool-bin libusb-dev \
+            pkg-config python3 python3-pip python3-venv \
+            tar tcl texinfo unzip wget xz-utils zip zlib1g-dev \
+            libgmp-dev libmpfr-dev libmpc-dev \
+            autoconf automake bison flex
 
       - name: Cache PSPSDK
         id: cache-pspdev
         uses: actions/cache@v4
         with:
           path: /usr/local/pspdev
-          key: pspdev-allegrex-v1
+          key: pspdev-allegrex-v2-${{ runner.os }}
 
-      - name: Create PSPDEV directory
+      - name: Build PSPSDK toolchain (if not cached)
         if: steps.cache-pspdev.outputs.cache-hit != 'true'
-        run: |
-          sudo mkdir -p /usr/local/pspdev
-          sudo chown -R $USER /usr/local/pspdev
-
-      - name: Build PSPSDK toolchain
-        if: steps.cache-pspdev.outputs.cache-hit != 'true'
-        env:
-          PSPDEV: /usr/local/pspdev
-          PATH: /usr/local/pspdev/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
         run: |
           git clone --depth 1 https://github.com/pspdev/psptoolchain-allegrex.git /tmp/psp
           cd /tmp/psp
           ./toolchain.sh
+          ls -l $PSPDEV/bin/psp-gcc
 
       - name: Verify toolchain
-        env:
-          PSPDEV: /usr/local/pspdev
-          PATH: /usr/local/pspdev/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
         run: |
           psp-config --pspsdk-path
           psp-gcc --version | head -1
 
       - name: Build EBOOT.PBP
-        env:
-          PSPDEV: /usr/local/pspdev
-          PATH: /usr/local/pspdev/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
         run: |
           make clean || true
           make
@@ -78,3 +69,5 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: EBOOT.PBP
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
