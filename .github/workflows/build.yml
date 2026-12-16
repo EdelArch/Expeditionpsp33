@@ -3,12 +3,6 @@ name: Build PSP
 on:
   push:
     branches: [ main, master ]
-    paths:
-      - 'main.c'
-      - 'Makefile'
-      - '.github/workflows/build.yml'
-  pull_request:
-    branches: [ main, master ]
   release:
     types: [ published ]
   workflow_dispatch:
@@ -16,19 +10,43 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-    container: pspdev/pspdev:latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+
+      - name: Install PSPSDK dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake git libarchive-dev libcurl4-openssl-dev \
+            libelf-dev libgpgme-dev libncurses5-dev libreadline-dev \
+            libssl-dev libtool-bin pkg-config python3 tar texinfo wget
+
+      - name: Cache PSPSDK
+        id: cache-pspdev
+        uses: actions/cache@v4
+        with:
+          path: /usr/local/pspdev
+          key: pspdev-${{ runner.os }}-v1
+
+      - name: Build PSPSDK (if not cached)
+        if: steps.cache-pspdev.outputs.cache-hit != 'true'
+        run: |
+          git clone --depth 1 https://github.com/pspdev/psptoolchain-allegrex.git /tmp/psp
+          cd /tmp/psp
+          sudo -E ./toolchain.sh
 
       - name: Build EBOOT.PBP
+        env:
+          PSPDEV: /usr/local/pspdev
+          PATH: /usr/local/pspdev/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
         run: |
-          echo "PSPSDK: $(psp-config --pspsdk-path)"
+          export PSPDEV=/usr/local/pspdev
+          export PATH=$PSPDEV/bin:$PATH
           make clean || true
           make
           ls -l EBOOT.PBP
 
-      - name: Upload artifact (debug)
+      - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: EBOOT-PBP
@@ -40,5 +58,3 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: EBOOT.PBP
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
